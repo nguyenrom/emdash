@@ -40,6 +40,19 @@ describe("definePlugin()", () => {
 		expect(result.hooks["content:beforeSave"]!.pluginId).toBe("native-plugin");
 	});
 
+	it("enforces native id grammar", () => {
+		expect(definePlugin({ id: "native-plugin", version: "1.0.0" }).id).toBe(
+			"native-plugin",
+		);
+		expect(definePlugin({ id: "42-plugin", version: "1.0.0" }).id).toBe("42-plugin");
+		expect(definePlugin({ id: "@scope/native-plugin", version: "1.0.0" }).id).toBe(
+			"@scope/native-plugin",
+		);
+		expect(() => definePlugin({ id: "native_plugin", version: "1.0.0" })).toThrow(
+			/Invalid plugin id/,
+		);
+	});
+
 	it("throws when called without an id (sandboxed-shape input)", () => {
 		// The type system rejects this at compile time. At runtime,
 		// callers who bypass typechecking get a clear pointer at the

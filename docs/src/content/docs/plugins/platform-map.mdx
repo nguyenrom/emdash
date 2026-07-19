@@ -1,0 +1,119 @@
+---
+title: Plugin platform map
+description: Choose the correct plugin authoring contract and find its source and test owners.
+---
+
+This page is the canonical map for plugin authors and contributors. It links each public authoring contract to the source code and tests that define it. The linked code remains the executable source of truth.
+
+## Choose an authoring contract
+
+Choose **sandboxed** unless the plugin needs React admin components, Astro rendering components, page fragments, or another native-only integration. See [Choosing a plugin format](/plugins/creating-plugins/choosing-a-format/) for the product and deployment trade-offs.
+
+| Format | Write | Identity | Distribution and registration |
+| --- | --- | --- | --- |
+| **Sandboxed** | `emdash-plugin.jsonc`, bare `src/plugin.ts` default object that `satisfies SandboxedPlugin`, and an npm `package.json` when the site must import it | Manifest `slug` plus publisher | Build with `emdash-plugin build`; register the generated package descriptor in `sandboxed: []` or `plugins: []` |
+| **Native** | A descriptor factory and `createPlugin()` that calls `definePlugin()` | Native runtime `id` | Ship an npm package and register its descriptor in `plugins: []` |
+
+`format: "standard"` is not a third authoring format. It is the descriptor/runtime term for the descriptor generated from a sandboxed plugin. Do not add it to `emdash-plugin.jsonc` or use it to choose an authoring flow.
+
+## Lifecycle
+
+```mermaid
+flowchart LR
+	SM[Sandboxed: manifest + source + package] --> CLI[emdash-plugin build]
+	CLI --> SD[Generated descriptor]
+	SD --> IP[plugins: in-process]
+	IP --> ADAPT[Sandboxed adapter]
+	ADAPT --> RUN[PluginContext]
+	SD --> ISO[sandboxed: isolated]
+	ISO --> RUNNER[Sandbox runner]
+	RUNNER --> RUN
+	NM[Native: site config invokes descriptor factory] --> VITE[Vite virtual module]
+	VITE --> CREATE[Named createPlugin import from descriptor entrypoint]
+	CREATE --> DEFINE[definePlugin]
+	DEFINE --> RUN
+```
+
+The sandboxed build reads the manifest and source, bundles the source, and generates the descriptor a site imports when the plugin has a `package.json`. Its package must export `"."` as `dist/index.mjs` and `"./sandbox"` as `dist/plugin.mjs`. For a locally generated descriptor, `id` is the manifest `slug`; a registry install can replace it with an opaque runtime id. A registry-only source tree without `package.json` can build and bundle for publishing, but has no importable package descriptor. The adapter makes the sandboxed two-argument hook and route signatures work when the descriptor is registered in `plugins: []`; a sandbox runner executes it in an isolate when it is registered in `sandboxed: []`.
+
+The site's Astro config invokes the native descriptor factory while the integration is configured. At runtime, the generated virtual module imports the named `createPlugin` export from the descriptor's `entrypoint`; its `definePlugin()` result enters the shared plugin context.
+
+## Sandboxed contract
+
+A sandboxed plugin has these author-owned files:
+
+```text
+my-plugin/
+├── emdash-plugin.jsonc
+├── package.json
+└── src/
+    └── plugin.ts
+```
+
+The manifest holds the identity and trust contract. The runtime source has no plugin `id` and does not call `definePlugin()`. For an importable npm package, `package.json` must export `"."` as the generated `dist/index.mjs` descriptor and `"./sandbox"` as `dist/plugin.mjs`. A registry-only bundle may omit `package.json`; it can be published, but it does not produce an importable descriptor.
+
+```ts title="src/plugin.ts"
+import type { SandboxedPlugin } from "emdash/plugin";
+
+export default {
+	hooks: {
+		"content:afterSave": async (event, ctx) => {
+			ctx.log.info("Content saved", { id: event.content.id });
+		},
+	},
+} satisfies SandboxedPlugin;
+```
+
+The `SandboxedPlugin` annotation infers hook events and the two-argument route shape. Read [Your first sandboxed plugin](/plugins/creating-plugins/your-first-plugin/) for the complete path, then the [manifest reference](/plugins/creating-plugins/manifest/) for the trust contract.
+
+### Sandboxed slug
+
+The manifest `slug` uses the registry grammar `/^[a-z][a-z0-9_-]*$/` and is at most 64 characters. It can contain an underscore: `image_gallery` is a valid sandboxed slug. It is not a native runtime id or an npm package name.
+
+## Native contract
+
+A native package exposes both a descriptor factory and a `createPlugin()` implementation. `definePlugin()` is the native runtime helper; it requires an `id` and `version`.
+
+```ts title="src/index.ts"
+import { definePlugin } from "emdash";
+import type { PluginDescriptor } from "emdash";
+
+export function analyticsPlugin(): PluginDescriptor {
+	return {
+		id: "analytics",
+		version: "1.0.0",
+		format: "native",
+		entrypoint: "@my-org/plugin-analytics",
+	};
+}
+
+export function createPlugin() {
+	return definePlugin({
+		id: "analytics",
+		version: "1.0.0",
+	});
+}
+```
+
+Read [Your first native plugin](/plugins/creating-native-plugins/your-first-native-plugin/) before adding native-only UI or site integration.
+
+### Native runtime id
+
+The native `id` validator accepts either `/^[a-z0-9-]+$/` or `/^@[a-z0-9-]+\/[a-z0-9-]+$/`. For example, `analytics`, `42-plugin`, and `@my-org/plugin-analytics` are valid. `analytics_plugin` is invalid because native ids do not allow underscores.
+
+This is a different namespace from the sandboxed registry slug. Do not reuse the slug grammar for a native id, or the native-id grammar for a sandboxed slug. Plugin API route dispatch identifies a plugin with one URL segment, so a native plugin that exposes plugin API routes must use an unscoped id until route encoding supports scoped ids. Scoped ids remain valid for native plugins without plugin API routes.
+
+## Contract owners and regression evidence
+
+The source links below describe the current `main` branch. For an older installed release, read the matching release tag before applying its contract.
+
+| Contract | Executable owner | Regression evidence |
+| --- | --- | --- |
+| Sandboxed source shape and inferred handlers | [`SandboxedPlugin`](https://github.com/emdash-cms/emdash/blob/main/packages/core/src/plugin-types.ts) | [CLI scaffold template test](https://github.com/emdash-cms/emdash/blob/main/packages/plugin-cli/tests/init-templates.test.ts) and [minimal fixture](https://github.com/emdash-cms/emdash/tree/main/packages/plugin-cli/tests/fixtures/minimal-plugin) |
+| Sandboxed manifest and `slug` grammar | [manifest schema](https://github.com/emdash-cms/emdash/blob/main/packages/plugin-cli/src/manifest/schema.ts) and [`PLUGIN_SLUG_RE`](https://github.com/emdash-cms/emdash/blob/main/packages/plugin-types/src/index.ts) | [manifest-schema tests](https://github.com/emdash-cms/emdash/blob/main/packages/plugin-cli/tests/manifest-schema.test.ts) |
+| Generated sandboxed descriptor | [CLI build API](https://github.com/emdash-cms/emdash/blob/main/packages/plugin-cli/src/build/api.ts) | [bundle tests](https://github.com/emdash-cms/emdash/blob/main/packages/plugin-cli/tests/bundle.test.ts) |
+| Native factory, `definePlugin()`, and id grammar | [`definePlugin()`](https://github.com/emdash-cms/emdash/blob/main/packages/core/src/plugins/define-plugin.ts) | [format-boundary test](https://github.com/emdash-cms/emdash/blob/main/packages/core/tests/unit/plugins/standard-format.test.ts) |
+| In-process adaptation of sandboxed plugins | [sandbox entry adapter](https://github.com/emdash-cms/emdash/blob/main/packages/core/src/plugins/adapt-sandbox-entry.ts) | [adapter test](https://github.com/emdash-cms/emdash/blob/main/packages/core/tests/unit/plugins/adapt-sandbox-entry.test.ts) |
+| Descriptor loading and format terminology | [Astro integration runtime types](https://github.com/emdash-cms/emdash/blob/main/packages/core/src/astro/integration/runtime.ts) | [format-boundary test](https://github.com/emdash-cms/emdash/blob/main/packages/core/tests/unit/plugins/standard-format.test.ts) |
+
+When an authoring contract changes, update the matching owner test, this map, the relevant authoring guide, and the [plugin-authoring skill](https://github.com/emdash-cms/emdash/blob/main/skills/creating-plugins/SKILL.md) together.

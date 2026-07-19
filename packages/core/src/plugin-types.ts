@@ -31,6 +31,13 @@
  * runtime probe at build time reads `default.hooks` and `default.routes`
  * directly; the shape declared here mirrors what the probe consumes.
  *
+ * A sandboxed source file does not declare an `id`, `version`, or
+ * capabilities, and it does not call `definePlugin()`. The manifest supplies
+ * identity and trust metadata; its version is reconciled from the manifest
+ * or `package.json` (normally `package.json` for npm plugins). The
+ * `emdash-plugin` build emits the descriptor. `definePlugin()` is the
+ * native-plugin helper.
+ *
  * Return types matter: `content:beforeSave` may return a mutated
  * `content` to override the saved fields; `content:beforeDelete` and
  * `comment:beforeCreate` may return `false` to veto; `page:metadata`

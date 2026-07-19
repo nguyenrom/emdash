@@ -71,7 +71,14 @@ export interface StorageCollectionDeclaration {
 }
 
 export interface PluginDescriptor<TOptions = Record<string, unknown>> {
-	/** Unique plugin identifier */
+	/**
+	 * Unique plugin identifier.
+	 *
+	 * For native plugins this is the runtime id validated by `definePlugin()`.
+	 * For locally generated sandboxed packages it is derived from the registry
+	 * manifest's `slug`; registry installs may instead use an opaque runtime id.
+	 * Do not apply the native-id grammar to a sandboxed registry slug.
+	 */
 	id: string;
 	/** Plugin version (semver) */
 	version: string;
@@ -85,8 +92,10 @@ export interface PluginDescriptor<TOptions = Record<string, unknown>> {
 	options?: TOptions;
 	/**
 	 * Plugin format. Determines how the entrypoint is loaded:
-	 * - `"standard"` -- exports `definePlugin({ hooks, routes })` as default.
-	 *   Wrapped with `adaptSandboxEntry` for in-process execution. Can run in both
+	 * - `"standard"` -- the descriptor generated for a sandboxed authoring
+	 *   package. The author writes `emdash-plugin.jsonc` plus a bare default
+	 *   export satisfying `SandboxedPlugin`; it is wrapped with
+	 *   `adaptSandboxEntry` for in-process execution. It can run in both
 	 *   `plugins: []` (in-process) and `sandboxed: []` (isolate).
 	 * - `"native"` -- exports `createPlugin(options)` returning a `ResolvedPlugin`.
 	 *   Can only run in `plugins: []`. Cannot be sandboxed or published to marketplace.

@@ -1,0 +1,50 @@
+installation:
+  version: 6.10.1-next.18
+  installDate: 2026-07-19T07:23:11.369Z
+  lastUpdated: 2026-07-19T07:23:11.369Z
+modules:
+  - name: core
+    version: 6.10.1-next.18
+    installDate: 2026-07-19T07:23:11.092Z
+    lastUpdated: 2026-07-19T07:23:11.365Z
+    source: built-in
+    npmPackage: null
+    repoUrl: null
+  - name: bmm
+    version: 6.10.1-next.18
+    installDate: 2026-07-19T07:23:11.059Z
+    lastUpdated: 2026-07-19T07:23:11.365Z
+    source: built-in
+    npmPackage: null
+    repoUrl: null
+  - name: tea
+    version: main
+    installDate: 2026-07-19T07:23:11.289Z
+    lastUpdated: 2026-07-19T07:23:11.366Z
+    source: external
+    npmPackage: bmad-method-test-architecture-enterprise
+    repoUrl: https://github.com/bmad-code-org/bmad-method-test-architecture-enterprise
+    channel: next
+    sha: f3efa5527822a8370c8ac5bf0f581bb248c93a21
+  - name: bmad-loop
+    version: main
+    installDate: 2026-07-19T07:23:11.301Z
+    lastUpdated: 2026-07-19T07:23:11.368Z
+    source: external
+    npmPackage: null
+    repoUrl: https://github.com/bmad-code-org/bmad-loop
+    channel: next
+    sha: 16e707f7f79a51e1f811daddabdfb87b1a9dc79e
+  - name: cis
+    version: main
+    installDate: 2026-07-19T07:23:11.315Z
+    lastUpdated: 2026-07-19T07:23:11.369Z
+    source: external
+    npmPackage: bmad-creative-intelligence-suite
+    repoUrl: https://github.com/bmad-code-org/bmad-module-creative-intelligence-suite
+    channel: next
+    sha: 07a8dd03d196a762f21c241d985293fe5b0f90e7
+ides:
+  - claude-code
+  - codex
+  - opencode

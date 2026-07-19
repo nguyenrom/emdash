@@ -112,6 +112,10 @@ export default defineConfig({
 					label: "Plugin Development",
 					items: [
 						{
+							label: "Plugin Platform Map",
+							slug: "plugins/platform-map",
+						},
+						{
 							label: "Choosing a Plugin Format",
 							slug: "plugins/creating-plugins/choosing-a-format",
 						},

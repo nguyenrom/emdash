@@ -7,7 +7,7 @@ import { Aside, Steps, Tabs, TabItem } from "@astrojs/starlight/components";
 
 This guide walks through building a native plugin from scratch. Native plugins run in the same process as your Astro site with full access to the runtime, including React admin pages, Portable Text components, and page fragments.
 
-If you haven't decided yet whether you want a native plugin instead of a sandboxed one, read [Choosing a plugin format](/plugins/creating-plugins/choosing-a-format/) first. Native is the format for plugins that need React admin pages, Portable Text rendering components, or page fragments.
+If you have not chosen an authoring contract yet, start with the [Plugin platform map](/plugins/platform-map/) and [Choosing a plugin format](/plugins/creating-plugins/choosing-a-format/). Native is the format for plugins that need React admin pages, Portable Text rendering components, or page fragments.
 
 ## Two pieces, in one or two files
 
@@ -16,7 +16,7 @@ Like sandboxed plugins, native plugins ship two pieces:
 1. **A descriptor factory** — returns a `PluginDescriptor` with `format: "native"` plus admin-related entrypoints. Imported by `astro.config.mjs` at build time.
 2. **A `createPlugin(options)` function** — the runtime side. Returns a `definePlugin({ id, version, capabilities, hooks, routes, admin })` result.
 
-Unlike sandboxed plugins, both pieces can live in the same file because they don't run in different environments — the whole plugin runs in-process. The package's `"."` export points at a file that exports both the descriptor factory and a `createPlugin` (or `default`) function:
+Unlike sandboxed plugins, both pieces can live in the same file because they don't run in different environments — the whole plugin runs in-process. The package's `"."` export points at a file that exports both the descriptor factory and a named `createPlugin` function:
 
 ```
 my-native-plugin/
@@ -145,31 +145,33 @@ export default createPlugin;
 
 Key details of this configuration:
 
-- **`format: "native"` is required.** `"native"` is also the default, but stating it explicitly on every descriptor makes the format easy to spot.
-- **`entrypoint` is the package's main export.** EmDash imports it at runtime and calls the default export to construct the resolved plugin.
+- **`format: "native"` is optional.** It defaults to `"native"`, but stating it explicitly makes the format easy to spot.
+- **`entrypoint` is the package's runtime module.** EmDash imports its named `createPlugin` export at runtime to construct the resolved plugin.
 - **`options` flow descriptor → `createPlugin`.** Anything the user passes when registering the plugin (`analyticsPlugin({ enabled: false })`) is preserved on the descriptor and forwarded to `createPlugin`. Sandboxed plugins don't have this surface — they read settings from KV instead.
-- **`id`, `version`, and `capabilities` appear twice.** Once on the descriptor, once on `definePlugin()`. They should match. The descriptor's copy is what `astro.config.mjs` sees at build time; the `definePlugin()` copy is what runs at request time.
-- **Native route handlers take a single argument** — `(ctx: RouteContext)` where `ctx.input`, `ctx.request`, and `ctx.requestMeta` are merged with the regular `PluginContext` properties. This is the opposite of standard format's two-argument shape. See [API routes](/plugins/creating-plugins/api-routes/) for the full surface (everything else is identical).
+- **`id` and `version` appear twice.** Keep the descriptor and `definePlugin()` values aligned. The descriptor identifies the integration at config time; the `definePlugin()` result owns runtime capabilities, storage, hooks, routes, and admin behavior.
+- **Native route handlers take a single argument** — `(ctx: RouteContext)` where `ctx.input`, `ctx.request`, and `ctx.requestMeta` are merged with the regular `PluginContext` properties. Sandboxed route handlers use the two-argument `(routeCtx, ctx)` shape. See [API routes](/plugins/creating-plugins/api-routes/) for the full surface (everything else is identical).
 
-## Plugin id rules
+## Native runtime id rules
 
-The `id` field must match `/^[a-z][a-z0-9_-]*$/` — start with a lowercase letter, then letters, digits, hyphens, or underscores. The id is used as a single path segment in plugin route URLs and as part of generated SQL identifiers for plugin storage indexes, so anything outside that pattern fails at runtime. The following values show which ids are accepted:
+The native `id` field is not a sandboxed manifest `slug`. It must match either `/^[a-z0-9-]+$/` (simple) or `/^@[a-z0-9-]+\/[a-z0-9-]+$/` (scoped). Native ids allow lowercase letters, digits, and hyphens. They do not allow underscores. The following values show which ids are accepted:
 
 ```typescript
 // Valid
 "seo";
 "audit-log";
-"audit_log";
+"42-plugin";
+"@my-org/plugin-forms";
 "plugin-forms";
 
 // Invalid
-"@my-org/plugin-forms";  // scoped form not allowed at runtime
+"audit_log";             // underscores belong to the sandboxed slug grammar
 "MyPlugin";              // no uppercase
-"42-plugin";             // can't start with a digit
 "my.plugin";             // no dots
 ```
 
-Pair an unscoped `id` with a scoped npm package name in `entrypoint` — the package name and the plugin id are separate concerns.
+The sandboxed `slug` grammar allows underscores and requires a leading lowercase letter. Do not apply either grammar to the other identifier domain. Pair a native `id` with a scoped npm package name in `entrypoint` — the package name and runtime id are separate concerns.
+
+Plugin API route dispatch identifies a plugin with one URL segment. Until route encoding supports scoped ids, a native plugin that exposes plugin API routes must use an unscoped id. Scoped native ids are valid for plugins that do not expose plugin API routes.
 
 ## Version format
 
